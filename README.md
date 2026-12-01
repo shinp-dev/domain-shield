@@ -1,17 +1,12 @@
-# Domain Shield (0.1 prototype)
-独立Androidアプリ。PCAPdroidは変更しない。Java 17 / Android SDK 35 / AGP 8.9.2 / Gradle 8.11.1。
+# Domain Shield
+PCAPdroidとは独立したAndroid DNSフィルタリングアプリ。JDK17 / SDK35 / Gradle8.11.1 / AGP8.9.2。Android 11以降。
+
+## 操作
+初回にアプリ内でVPNの利用を承認。設定画面からON/OFFボタン表示を選び、他のアプリの上に重ねて表示する権限を許可。画面左上、ステータスバーの直下に44×32dpの半透明ボタンを表示。ONでVPNとDNSチェック開始、OFFでVPN停止・通常通信に復帰。OFF中もオーバーレイだけは維持。設定画面または通知からボタンを隠せる。VPN許可が失われたらアプリ画面に戻って承認する。ステータスバー本体は変更しない。
+ブラックリスト・ホワイトリストはアプリ内で編集。監視のみモードもアプリ内の設定。通信ログから登録可能。ログはメモリに最大1000件。広告表示直前10秒のDNS候補抽出。
 
 ## ビルド
-Android Studioでルートを開き、SDK 35とJDK 17を使用する。または Gradle 8.11.1 をインストールして `gradle :app:assembleDebug`。GitHub Actions の debug build ワークフローでもAPK生成を試行できる。ローカルではAndroid SDK/Gradleが無いためAPKビルド未実施。
+gradle :app:assembleDebug または GitHub Actions。DNS単体テストは javac -d out app/src/main/java/com/shinpstudio/domainshield/Dns.java tests/DnsTest.java に続けて java -ea -cp out com.shinpstudio.domainshield.DnsTest。
 
-## 方式
-VpnServiceで合成IPv4 DNSサーバーへのUDP/53のみを受ける。その他の通信はVPNにルーティングしない。通常のDNSをCloudflare 1.1.1.1（失敗時1.0.0.1）に平文UDPで転送する。上流に端末のDNS問い合わせ名が送られる。ルートドメインとサブドメインの一致で遮断、許可が優先、NXDOMAINを返す。初期リストは独自の少数のドメイン候補。誤遮断時は許可リストへ。ログはメモリ内最大1000件。広告が出たボタンで直前10秒のDNS問い合わせを表示（先読みされた広告は特定できないことがある）。
-
-## 未対応・制約
-- Android実機動作、VPN開始/停止、IPv6、Private DNS、ネットワーク切替、電池消費は未検証。接続先のIPアドレス全体を遮断する方式ではない。
-- DNS over TCP、切り詰め応答のTCPフォールバック、DoH/DoT、アプリ内独自DNS、直接IP接続、SNI/QUIC解析、アプリ別設定、リスト入出力、公開ブロックリスト自動更新は未実装。DNS TCPが必要な問い合わせは失敗する可能性がある。
-- VPNを同時に使用できない。既存VPNを停止してから使用すること。Private DNSの設定やキャッシュにより回避される場合がある。広告と本体の同一配信元は識別できない。報酬広告の視聴報酬は付与しない。
-- 通信が不安定なら直ちに停止する。平文DNSのため機密用途には不適切。企業ネットワーク・ローカル名解決には不向き。
-
-## テスト
-`javac -d out app/src/main/java/com/shinpstudio/domainshield/Dns.java tests/DnsTest.java` に続けて `java -ea -cp out com.shinpstudio.domainshield.DnsTest`。Android依存部分は対象外。
+## 制約
+合成IPv4 DNSへのUDP/53のみ取得し、通常DNSはCloudflare 1.1.1.1/1.0.0.1へ平文転送。上流DNSには問い合わせ名が送られる。その他の通信はルーティングしない。DoH/DoT、Private DNS、直接IP、DNSキャッシュ、共有広告ドメインは遮断できない場合がある。DNS TCP、切り詰め応答のTCPフォールバック、SNI/QUIC解析、アプリ別設定、リスト入出力、自動更新は未実装。企業ネットワークやローカル名解決には不向き。VPN同時利用不可。報酬広告の報酬は付与しない。ネットワーク切替・実機位置・消費電力・Androidのバックグラウンド制約は実機未検証。通信に問題が出たらOFFにする。
