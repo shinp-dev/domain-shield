@@ -14,11 +14,11 @@ public final class OverlayService extends Service {
  PendingIntent hide=PendingIntent.getService(this,2,new Intent(this,OverlayService.class).setAction("hide"),PendingIntent.FLAG_IMMUTABLE);
  PendingIntent open=PendingIntent.getActivity(this,3,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
  startForeground(2,new Notification.Builder(this,"overlay").setSmallIcon(R.drawable.shield).setContentTitle("Domain Shield 操作ボタン").setContentText("タップで設定を開く").setContentIntent(open).addAction(new Notification.Action.Builder(null,"ボタンを隠す",hide).build()).setOngoing(true).build());
- wm=getSystemService(WindowManager.class);chip=new TextView(this);chip.setTextSize(11);chip.setGravity(Gravity.CENTER);chip.setTextColor(Color.WHITE);chip.setOnClickListener(v->toggle());
- WindowManager.LayoutParams lp=new WindowManager.LayoutParams(dp(44),dp(32),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+ wm=getSystemService(WindowManager.class);chip=new TextView(this);chip.setTextSize(9);chip.setIncludeFontPadding(false);chip.setPadding(0,0,0,0);chip.setGravity(Gravity.CENTER);chip.setTextColor(Color.WHITE);chip.setOnClickListener(v->toggle());
+ WindowManager.LayoutParams lp=new WindowManager.LayoutParams(dp(28),dp(18),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
  lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=dp(53);lp.y=dp(1);
  try{wm.addView(chip,lp);visible=true;paint();handler.post(refresh);}catch(Exception e){chip=null;stopSelf();}return START_NOT_STICKY;}
- private void paint(){boolean on=ShieldVpn.running;chip.setText(on?"ON":"OFF");chip.setContentDescription(on?"通信チェックを停止":"通信チェックを開始");GradientDrawable bg=new GradientDrawable();bg.setColor(on?0xC0167569:0xB0444951);bg.setCornerRadius(dp(7));chip.setBackground(bg);}
+ private void paint(){boolean on=ShieldVpn.running;chip.setText(on?"ON":"OFF");chip.setContentDescription(on?"通信チェックを停止":"通信チェックを開始");GradientDrawable bg=new GradientDrawable();bg.setColor(on?0xE6C65A00:0xB0555555);bg.setCornerRadius(dp(4));chip.setBackground(bg);}
  private void toggle(){long now=SystemClock.elapsedRealtime();if(now-lastTap<700)return;lastTap=now;
  if(ShieldVpn.running){stopService(new Intent(this,ShieldVpn.class));return;}
  try{if(VpnService.prepare(this)!=null){startActivity(new Intent(this,MainActivity.class).setAction("prepare_vpn").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));}else startForegroundService(new Intent(this,ShieldVpn.class));}catch(Exception e){Toast.makeText(this,"アプリから通信チェックを開始してください",Toast.LENGTH_SHORT).show();}}
