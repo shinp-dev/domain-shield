@@ -5,6 +5,11 @@ PCAPdroidとは独立したAndroid DNSフィルタリングアプリ。JDK17 / S
 初回にアプリ内でVPNの利用を承認。設定画面からON/OFFボタン表示を選び、他のアプリの上に重ねて表示する権限を許可。画面左端、ステータスバーの直下に28×18dpの半透明ボタン（ONはオレンジ、OFFはグレー）を表示。ONでVPNとDNSチェック開始、OFFでVPN停止・通常通信に復帰。OFF中もオーバーレイだけは維持。設定画面または通知からボタンを隠せる。VPN許可が失われたらアプリ画面に戻って承認する。ステータスバー本体は変更しない。
 ブラックリスト・ホワイトリストはアプリ内で編集。監視のみモードもアプリ内の設定。遮断時の応答方式は即時NXDOMAIN（初期値）またはDNSパケット破棄（無応答、再試行や待ち時間が発生する可能性あり）を選択できる。変更は次のDNS問い合わせから適用し、監視のみモードでは両方式とも遮断しない。通信ログから登録可能。ログはメモリに最大1000件。広告表示直前10秒のDNS候補抽出。
 
+## リストと画面
+個別ルールは26件を初期登録（既存ユーザーには追加5件を移行）。AdAwayの公開hostsを元ファイルのまま同梱し、完全一致で照合する。個別ルール・許可ルールは従来どおりサブドメイン一致、許可優先。公開リストは設定で無効化可能（初期ON）。通信ログをメインに、設定・遮断・許可は別タブ。検索、遮断のみ、直前10秒、オレンジ表示、小型ボタンを利用可能。公開リストの表示は検索ごとに最大200件。
+
+AdAway hosts: Kicelo, Dominik Schuermann and contributors, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://github.com/AdAway/adaway.github.io/blob/master/hosts.txt ; upstream blob 1a93d810f516f6d85b76e9cf4243b4224282d44e. 原文の著作権表示・出典を保持。自動更新なし。
+
 ## ビルド
 gradle :app:assembleDebug または GitHub Actions。DNS単体テストは javac -d out app/src/main/java/com/shinpstudio/domainshield/Dns.java tests/DnsTest.java に続けて java -ea -cp out com.shinpstudio.domainshield.DnsTest。
 
