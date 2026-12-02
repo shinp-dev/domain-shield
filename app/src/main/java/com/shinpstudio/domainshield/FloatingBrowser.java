@@ -10,6 +10,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.WindowInsets;
+import android.view.WindowMetrics;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -34,6 +37,7 @@ final class FloatingBrowser {
  private final Runnable onClosed;
  private final SharedPreferences prefs;
  private FrameLayout window;
+ private WindowManager.LayoutParams layout;
  private LinearLayout pages;
  private EditText address;
  private ProgressBar progress;
@@ -61,15 +65,28 @@ final class FloatingBrowser {
   };
   window.setBackgroundColor(Color.WHITE);
   pages=new LinearLayout(context);pages.setOrientation(LinearLayout.VERTICAL);pages.setBackgroundColor(BG);pages.setFocusableInTouchMode(true);window.addView(pages,new FrameLayout.LayoutParams(-1,-1));
+  TextView handle=new TextView(context);handle.setText("━━  ドラッグで移動  ━━");handle.setGravity(Gravity.CENTER);handle.setTextSize(12);handle.setTextColor(Color.WHITE);handle.setBackgroundColor(ACCENT);handle.setContentDescription("ブラウザをドラッグして移動");
+  handle.setOnTouchListener(new View.OnTouchListener(){
+   private float startX,startY;private int windowX,windowY;
+   @Override public boolean onTouch(View view,MotionEvent event){
+    if(layout==null||!attached)return false;
+    switch(event.getActionMasked()){
+     case MotionEvent.ACTION_DOWN:startX=event.getRawX();startY=event.getRawY();windowX=layout.x;windowY=layout.y;return true;
+     case MotionEvent.ACTION_MOVE:layout.x=windowX+Math.round(event.getRawX()-startX);layout.y=windowY+Math.round(event.getRawY()-startY);wm.updateViewLayout(window,layout);return true;
+     case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:return true;
+     default:return true;
+    }
+   }
+  });
+  pages.addView(handle,new LinearLayout.LayoutParams(-1,dp(40)));
   LinearLayout bar=new LinearLayout(context);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(6),dp(6),dp(6),dp(4));
   address=new EditText(context);address.setSingleLine(true);address.setTextSize(14);address.setTextColor(INK);address.setHint("検索またはURL");address.setSelectAllOnFocus(true);address.setPadding(dp(9),0,dp(9),0);address.setBackground(shape(Color.WHITE,8));address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);address.setImeOptions(EditorInfo.IME_ACTION_GO|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
   bar.addView(address,new LinearLayout.LayoutParams(0,dp(42),1));
   addButton(bar,button("検索","検索または移動",this::submit),52);
-  addButton(bar,button("×","ブラウザを閉じる",this::close),40);
   pages.addView(bar,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout controls=new LinearLayout(context);controls.setGravity(Gravity.CENTER_VERTICAL);controls.setPadding(dp(6),0,dp(2),dp(4));
   back=button("‹","戻る",()->{if(web!=null&&web.canGoBack())web.goBack();});forward=button("›","進む",()->{if(web!=null&&web.canGoForward())web.goForward();});
-  addButton(controls,back,36);addButton(controls,forward,36);addButton(controls,button("更新","再読み込み",()->{if(web!=null)web.reload();}),46);addButton(controls,button("ホーム","Google検索",()->load(HOME)),54);addButton(controls,button("履歴","検索・閲覧履歴",this::showHistory),46);
+  addButton(controls,button("×","ブラウザを閉じる",this::close),44);addButton(controls,back,36);addButton(controls,forward,36);addButton(controls,button("更新","再読み込み",()->{if(web!=null)web.reload();}),46);addButton(controls,button("ホーム","Google検索",()->load(HOME)),54);addButton(controls,button("履歴","検索・閲覧履歴",this::showHistory),46);
   pages.addView(controls,new LinearLayout.LayoutParams(-1,-2));
   progress=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));pages.addView(progress,new LinearLayout.LayoutParams(-1,dp(2)));
   web=new WebView(context);web.setBackgroundColor(Color.WHITE);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSafeBrowsingEnabled(true);s.setMediaPlaybackRequiresUserGesture(true);s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
@@ -83,9 +100,16 @@ final class FloatingBrowser {
   web.setDownloadListener((url,agent,disposition,mime,length)->Toast.makeText(context,"ダウンロードは未対応です",Toast.LENGTH_SHORT).show());
   pages.addView(web,new LinearLayout.LayoutParams(-1,0,1));
   address.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_GO||action==EditorInfo.IME_ACTION_SEARCH||(event!=null&&event.getKeyCode()==KeyEvent.KEYCODE_ENTER&&event.getAction()==KeyEvent.ACTION_DOWN)){submit();return true;}return false;});
-  WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,0,PixelFormat.OPAQUE);
-  lp.gravity=Gravity.TOP|Gravity.LEFT;lp.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;lp.setTitle("Domain Shield Browser");
-  wm.addView(window,lp);attached=true;pages.requestFocus();load(HOME);
+  // Fixed initial screen-sized dimensions: dragging changes only the window position.
+  WindowMetrics metrics=wm.getCurrentWindowMetrics();
+  android.graphics.Rect bounds=metrics.getBounds();
+  android.graphics.Insets insets=metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+  int width=Math.max(1,bounds.width()-insets.left-insets.right);
+  int height=Math.max(1,bounds.height()-insets.top-insets.bottom);
+  layout=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.OPAQUE);
+  layout.gravity=Gravity.TOP|Gravity.LEFT;layout.x=0;layout.y=0;
+  layout.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;layout.setTitle("Domain Shield Browser");
+  wm.addView(window,layout);attached=true;pages.requestFocus();load(HOME);
  }
  private static boolean isWeb(String url){if(url==null)return false;Uri u=Uri.parse(url);String s=u.getScheme();return ("https".equalsIgnoreCase(s)||"http".equalsIgnoreCase(s))&&u.getHost()!=null;}
  private void submit(){if(address==null)return;String raw=address.getText().toString().trim();if(raw.isEmpty())return;
@@ -107,6 +131,6 @@ final class FloatingBrowser {
  }
  void close(){if(closed)return;closed=true;hideKeyboard();if(attached&&window!=null){try{wm.removeViewImmediate(window);}catch(RuntimeException ignored){}attached=false;}
   if(web!=null){web.stopLoading();web.onPause();if(web.getParent() instanceof android.view.ViewGroup parent)parent.removeView(web);web.destroy();web=null;CookieManager.getInstance().flush();}
-  window=null;onClosed.run();
+  window=null;layout=null;onClosed.run();
  }
 }
